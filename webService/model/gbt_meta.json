@@ -1,0 +1,64 @@
+{
+  "features": [
+    "duration_time",
+    "hour",
+    "channel",
+    "user_views",
+    "item_views",
+    "author_views",
+    "user_days",
+    "user_finish_rate",
+    "user_like_rate",
+    "city_match"
+  ],
+  "tasks": {
+    "like": {
+      "auc": 0.8582,
+      "trees": 20,
+      "trained_rows": 600720,
+      "sampled": true,
+      "features": [
+        "duration_time",
+        "hour",
+        "channel",
+        "user_views",
+        "item_views",
+        "author_views",
+        "user_days",
+        "user_finish_rate",
+        "user_like_rate",
+        "city_match"
+      ],
+      "params": {
+        "maxIter": 20,
+        "maxDepth": 5,
+        "stepSize": 0.1
+      },
+      "positive_rate": 0.009847
+    },
+    "finish": {
+      "auc": 0.6696,
+      "trees": 20,
+      "trained_rows": 600720,
+      "sampled": true,
+      "features": [
+        "duration_time",
+        "hour",
+        "channel",
+        "user_views",
+        "item_views",
+        "author_views",
+        "user_days",
+        "user_finish_rate",
+        "user_like_rate",
+        "city_match"
+      ],
+      "params": {
+        "maxIter": 20,
+        "maxDepth": 5,
+        "stepSize": 0.1
+      },
+      "positive_rate": 0.403644
+    }
+  }
+}

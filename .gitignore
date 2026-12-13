@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 原始数据（体积大，不入库）
+rawDatasets/
+douyin_dataset.csv
+*.xlsx
+
+# 集群与本地运行产物
+localRunOutput/
+resultExports/
+data_export/
+output/
+export/
+data/
+
+# 结果库（可由 build_sqlite 重建）
+webService/results.db
+*.db-journal
+
+# 模型校验样本（体积较大，模型结构本身保留）
+webService/model/*_validate.csv
+
+# 教师提供的原始材料（不上传）
+报告/附件3*.docx
+报告/*内容要求*.doc*
+报告/*范文*.docx
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

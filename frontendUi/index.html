@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>抖音短视频推荐与用户行为分析系统</title>
+<style>
+:root {
+  --bg: #0e1420; --panel: #151d2e; --panel2: #1a2438;
+  --border: #24314a; --text: #e6ecf5; --muted: #8b9bb8;
+  --brand: #2dd4a7; --brand2: #4f8ef7; --warn: #f7b955; --danger: #f76e6e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+header { padding: 18px 28px 10px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+header h1 { font-size: 20px; letter-spacing: 1px; }
+header .sub { color: var(--muted); font-size: 12px; }
+nav { display: flex; gap: 8px; padding: 0 28px 14px; flex-wrap: wrap; }
+nav button {
+  padding: 8px 20px; background: var(--panel); border: 1px solid var(--border);
+  color: var(--muted); border-radius: 8px; cursor: pointer; font-size: 14px; transition: .15s;
+}
+nav button.active { color: var(--brand); border-color: var(--brand); background: rgba(45,212,167,.08); }
+main { padding: 0 28px 40px; }
+.page { display: none; }
+.page.active { display: block; }
+.grid { display: grid; gap: 14px; margin-bottom: 14px; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g6 { grid-template-columns: repeat(6, 1fr); }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card h3 { font-size: 14px; color: var(--muted); font-weight: 500; margin-bottom: 10px; }
+.kpi .v { font-size: 22px; font-weight: 600; color: var(--brand); font-family: Consolas, monospace; }
+.kpi .v.blue { color: var(--brand2); }
+.chart { width: 100%; height: 320px; }
+.chart.tall { height: 380px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { color: var(--muted); text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: 500; }
+td { padding: 6px 10px; border-bottom: 1px solid rgba(36,49,74,.5); }
+tr:last-child td { border-bottom: none; }
+.num { font-family: Consolas, monospace; }
+.toolbar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+.toolbar input {
+  background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+  padding: 8px 12px; border-radius: 8px; width: 220px; font-size: 14px; outline: none;
+}
+.toolbar input:focus { border-color: var(--brand); }
+.toolbar button {
+  background: var(--brand); color: #06281c; border: none; padding: 8px 22px;
+  border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;
+}
+.badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; border: 1px solid; }
+.badge.ok { color: var(--brand); border-color: var(--brand); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.info { color: var(--brand2); border-color: var(--brand2); }
+.badge.bad { color: var(--danger); border-color: var(--danger); }
+.rec-item { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid rgba(36,49,74,.5); }
+.rec-item:last-child { border-bottom: none; }
+.rec-item .rk { color: var(--brand); font-family: Consolas, monospace; width: 30px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.pform { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.pform label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.pform input, .pform select {
+  background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+  padding: 7px 10px; border-radius: 8px; font-size: 13px; outline: none; font-family: inherit;
+}
+.pform input:focus, .pform select:focus { border-color: var(--brand); }
+.presult { margin-top: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pbar { flex: 1 1 300px; height: 14px; background: var(--panel2); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+.pfill { height: 100%; width: 0; background: var(--brand); transition: width .25s ease; }
+.pnum { font-family: Consolas, monospace; font-size: 22px; font-weight: 600; color: var(--brand); min-width: 92px; }
+.foot { color: var(--muted); font-size: 12px; padding: 8px 28px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>抖音短视频推荐与用户行为分析系统</h1>
+  <span class="sub">Hadoop 3.3.6 分布式存储 ｜ Spark 3.5 离线计算 ｜ 数据：2019-09-21 ~ 2019-10-30 · 173.7 万条行为</span>
+</header>
+<nav id="tabs">
+  <button data-page="p1" class="active">行为总览</button>
+  <button data-page="p2">用户分群</button>
+  <button data-page="p3">个性化推荐</button>
+  <button data-page="p4">行为预测</button>
+  <button data-page="p5">模型与任务监控</button>
+</nav>
+<main>
+
+<section id="p1" class="page active">
+  <div class="grid g6" id="kpiCards"></div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="toolbar" style="margin-bottom:0">
+      <span class="hint">趋势时间范围</span>
+      <input id="trendStart" type="date" value="2019-10-01">
+      <span class="hint">至</span>
+      <input id="trendEnd" type="date" value="2019-10-30">
+      <button onclick="applyTrendRange()">应用</button>
+      <button onclick="resetTrendRange()" style="background:var(--panel2);color:var(--muted)">全部 40 天</button>
+      <span id="trendHint" class="hint"></span>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>每日交互量与完播率</h3><div id="cDaily" class="chart"></div><div id="dailyNote" class="hint"></div></div>
+    <div class="card"><h3>内容长尾：Top N% 视频的交互累计占比</h3><div id="cLongtail" class="chart"></div><div id="longtailNote" class="hint"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>24 小时交互分布</h3><div id="cHour" class="chart"></div></div>
+    <div class="card"><h3>来源渠道对比（完播率 / 点赞率）</h3><div id="cChannel" class="chart"></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>视频时长与互动表现</h3><div id="cDuration" class="chart"></div></div>
+    <div class="card"><h3>视频交互量分布（长尾明细）</h3><div id="cItemDist" class="chart"></div></div>
+  </div>
+</section>
+
+<section id="p2" class="page">
+  <div class="grid g2">
+    <div class="card"><h3>各人群规模</h3><div id="cClusterSize" class="chart"></div></div>
+    <div class="card"><h3>人群画像雷达（均值归一化）</h3><div id="cClusterRadar" class="chart"></div></div>
+  </div>
+  <div class="card">
+    <h3>簇画像明细</h3>
+    <table id="tCluster"></table>
+    <div class="toolbar" style="margin-top:14px">
+      <input id="uidInput2" placeholder="输入 uid 查询所属人群（如 15692）">
+      <button onclick="lookupUser('uidResult2')">查询</button>
+      <span id="uidResult2" class="hint"></span>
+    </div>
+  </div>
+</section>
+
+<section id="p3" class="page">
+  <div class="card">
+    <div class="toolbar">
+      <input id="uidInput" placeholder="输入 uid 获取个性化推荐（如 15692）">
+      <button onclick="getRecommend()">推荐</button>
+      <span id="recSource"></span>
+    </div>
+    <div id="recList"></div>
+    <div class="hint">
+      推荐结果由集群 ALS（rank=16）离线计算：训练 173.7 万条隐式反馈，已为全部 59,232 个用户预计算 Top-10；
+      冷启动用户自动走热门兜底。评估：融合 Recall@10 = 1.36% &gt; 热门基线 1.33%。
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>全站热门 Top-20（兜底候选池）</h3><div id="cPopular" class="chart"></div></div>
+    <div class="card"><h3>推荐覆盖率对比</h3><div id="cRecall" class="chart"></div></div>
+  </div>
+</section>
+
+<section id="p4" class="page">
+  <div class="card" style="margin-bottom:14px">
+    <h3>实时预测（集群训练的 GBT 决策树，服务端毫秒级推理）</h3>
+    <div class="pform" id="pform"></div>
+    <div class="toolbar" style="margin-top:12px;margin-bottom:0">
+      <button onclick="runPredict()">开始预测</button>
+      <span id="predictHint" class="hint"></span>
+    </div>
+    <div class="presult" id="predictResult"></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>模型 AUC 对比（点赞 / 完播）</h3><div id="cAuc" class="chart"></div></div>
+    <div class="card"><h3>点赞预测特征重要性（GBT）</h3><div id="cImp" class="chart"></div></div>
+  </div>
+  <div class="card"><h3>实验记录</h3><div id="predDetail"></div></div>
+</section>
+
+<section id="p5" class="page">
+  <div class="grid g4">
+    <div class="card kpi"><h3>ALS Recall@10（融合）</h3><div class="v" id="mFused">-</div></div>
+    <div class="card kpi"><h3>热门基线 Recall@10</h3><div class="v blue" id="mBase">-</div></div>
+    <div class="card kpi"><h3>KMeans 轮廓系数</h3><div class="v" id="mSil">-</div></div>
+    <div class="card kpi"><h3>交互矩阵密度</h3><div class="v blue" id="mDensity">-</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Spark 作业执行记录（证据链）</h3><table id="tJobs"></table></div>
+    <div class="card"><h3>计算环境</h3><div id="envInfo"></div></div>
+  </div>
+</section>
+
+</main>
+<div class="foot">数据集：抖音用户浏览行为（2019-09-21 ~ 10-30）· 集群：3 节点 Hadoop 3.3.6（HDFS 3 副本）· 计算：Spark 3.5.0 on hadoopserver01 · 结果库：SQLite（离线预计算）</div>
+
+<script src="/static/echarts.min.js"></script>
+<script>
+const C = { brand:'#2dd4a7', blue:'#4f8ef7', warn:'#f7b955', danger:'#f76e6e',
+  axis:'#8b9bb8', split:'rgba(36,49,74,.6)' };
+const charts = {};
+function mkChart(id) {
+  const el = document.getElementById(id);
+  const c = echarts.init(el, null, { renderer: 'canvas' });
+  charts[id] = c;
+  return c;
+}
+const fmt = n => n == null ? '-' : Number(n).toLocaleString('zh-CN');
+const pct = n => n == null ? '-' : (n * 100).toFixed(2) + '%';
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+const axisStyle = {
+  axisLine: { lineStyle: { color: C.axis } },
+  axisLabel: { color: C.axis },
+  splitLine: { lineStyle: { color: C.split } }
+};
+
+// ---------- 页 1 行为总览 ----------
+
+// 时间范围筛选：调用后端 /api/overview/trend?start=&end=
+async function renderDaily(start, end) {
+  const qs = (start && end) ? `?start=${start}&end=${end}` : '';
+  const rows = await api('/api/overview/trend' + qs);
+  const chart = charts['cDaily'] || mkChart('cDaily');
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { textStyle: { color: C.axis } },
+    grid: { left: 60, right: 60, top: 56, bottom: 30 },
+    xAxis: { type: 'category', data: rows.map(d => d.dt), ...axisStyle },
+    yAxis: [
+      { type: 'value', name: '交互量', nameGap: 14, ...axisStyle },
+      { type: 'value', name: '完播率', nameGap: 14, ...axisStyle, axisLabel: { formatter: v => (v * 100).toFixed(0) + '%' } }
+    ],
+    series: [
+      { name: '每日交互量', type: 'line', smooth: true, data: rows.map(d => d.pv),
+        lineStyle: { color: C.brand }, itemStyle: { color: C.brand }, areaStyle: { color: 'rgba(45,212,167,.12)' } },
+      { name: '完播率', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map(d => d.finish_rate),
+        lineStyle: { color: C.blue }, itemStyle: { color: C.blue } }
+    ]
+  }, true);
+
+  const note = document.getElementById('dailyNote');
+  if (!rows.length) { note.textContent = '所选区间没有数据'; return; }
+  const pv = rows.reduce((s, d) => s + d.pv, 0);
+  const finish = rows.reduce((s, d) => s + d.finish_rate * d.pv, 0) / (pv || 1);
+  note.innerHTML = `${rows[0].dt} ~ ${rows[rows.length - 1].dt}：共 <b>${rows.length}</b> 天，` +
+    `交互 <b style="color:${C.brand}">${fmt(pv)}</b> 次，加权完播率 <b>${pct(finish)}</b>`;
+}
+
+async function applyTrendRange() {
+  const s = document.getElementById('trendStart').value;
+  const e = document.getElementById('trendEnd').value;
+  const hint = document.getElementById('trendHint');
+  if (!s || !e) { hint.textContent = '请选择完整日期'; return; }
+  if (s > e) { hint.textContent = '开始日期不能晚于结束日期'; return; }
+  hint.textContent = '';
+  await renderDaily(s, e);
+}
+
+async function resetTrendRange() {
+  const rows = await api('/api/overview/trend');
+  const dates = rows.map(d => d.dt).sort();
+  document.getElementById('trendStart').value = dates[0];
+  document.getElementById('trendEnd').value = dates[dates.length - 1];
+  document.getElementById('trendHint').textContent = '';
+  await renderDaily(null, null);
+}
+
+async function loadOverview() {
+  const kpi = await api('/api/overview/kpi');
+  const items = [
+    ['总交互量', fmt(kpi.pv), ''], ['用户数', fmt(kpi.uv), 'blue'],
+    ['视频数', fmt(kpi.items), ''], ['作者数', fmt(kpi.authors), 'blue'],
+    ['完播率', pct(kpi.finish_rate), ''], ['点赞率', pct(kpi.like_rate), 'blue'],
+  ];
+  document.getElementById('kpiCards').innerHTML = items.map(([k, v, cls]) =>
+    `<div class="card kpi"><h3>${k}</h3><div class="v ${cls}">${v}</div></div>`).join('');
+
+  await renderDaily(
+    document.getElementById('trendStart').value,
+    document.getElementById('trendEnd').value
+  );
+
+  const lt = await api('/api/overview/longtail');
+  mkChart('cLongtail').setOption({
+    tooltip: { trigger: 'axis', formatter: p => `Top ${p[0].axisValue}% 视频 → 累计 ${p[0].data}% 交互` },
+    grid: { left: 60, right: 30, top: 24, bottom: 46 },
+    xAxis: { type: 'category', name: 'Top %', nameLocation: 'middle', nameGap: 28, data: lt.map(d => d.top_percent), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle, axisLabel: { formatter: v => v + '%' } },
+    series: [{
+      type: 'line', smooth: true, showSymbol: false,
+      data: lt.map(d => (d.cum_share * 100).toFixed(2)),
+      lineStyle: { color: C.warn }, areaStyle: { color: 'rgba(247,185,85,.15)' },
+      itemStyle: { color: C.warn }
+    }]
+  });
+  // 关键结论放在图下方，避免图表内标签被裁切
+  const p1 = lt.find(d => Number(d.top_percent) === 1);
+  const p10 = lt.find(d => Number(d.top_percent) === 10);
+  document.getElementById('longtailNote').innerHTML =
+    `头部效应：Top 1% 视频贡献 <b style="color:${C.warn}">${(p1.cum_share * 100).toFixed(1)}%</b> 的交互，` +
+    `Top 10% 累计 <b style="color:${C.warn}">${(p10.cum_share * 100).toFixed(1)}%</b>，` +
+    `其余 90% 视频仅占 ${(100 - p10.cum_share * 100).toFixed(1)}%`;
+
+  const hour = await api('/api/overview/hour');
+  mkChart('cHour').setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 70, right: 30, top: 30, bottom: 30 },
+    xAxis: { type: 'category', data: hour.map(h => h.hour + '时'), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle },
+    series: [{ type: 'bar', data: hour.map(h => h.pv), itemStyle: { color: C.brand } }]
+  });
+
+  const ch = await api('/api/overview/channel');
+  mkChart('cChannel').setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v == null ? '-' : (v <= 1 ? pct(v) : fmt(v)) },
+    legend: { textStyle: { color: C.axis } },
+    grid: { left: 70, right: 30, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: ch.map(c => '渠道 ' + c.channel), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle },
+    series: [
+      { name: '交互量', type: 'bar', data: ch.map(c => c.pv), itemStyle: { color: C.blue } },
+      { name: '完播率', type: 'bar', data: ch.map(c => c.finish_rate), itemStyle: { color: C.brand } },
+      { name: '点赞率', type: 'bar', data: ch.map(c => c.like_rate), itemStyle: { color: C.warn } }
+    ]
+  });
+
+  const du = await api('/api/overview/duration');
+  mkChart('cDuration').setOption({
+    tooltip: { trigger: 'axis', valueFormatter: v => v == null ? '-' : (v <= 1 ? pct(v) : fmt(v)) },
+    legend: { textStyle: { color: C.axis } },
+    grid: { left: 70, right: 30, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: du.map(d => d.duration_bucket), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle },
+    series: [
+      { name: '交互量', type: 'bar', data: du.map(d => d.pv), itemStyle: { color: C.blue } },
+      { name: '完播率', type: 'line', data: du.map(d => d.finish_rate), itemStyle: { color: C.brand }, lineStyle: { color: C.brand } }
+    ]
+  });
+
+  const id2 = await api('/api/overview/item_dist');
+  mkChart('cItemDist').setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 70, right: 30, top: 40, bottom: 52 },
+    xAxis: { type: 'category', name: '交互次数', nameLocation: 'middle', nameGap: 30, data: id2.map(d => d.interactions), ...axisStyle },
+    yAxis: { type: 'value', name: '视频数', nameGap: 16, ...axisStyle },
+    series: [{ type: 'bar', data: id2.map(d => d.video_num), itemStyle: { color: C.warn } }]
+  });
+}
+
+// ---------- 页 2 用户分群 ----------
+async function loadClusters() {
+  const cps = await api('/api/clusters');
+  mkChart('cClusterSize').setOption({
+    tooltip: { trigger: 'axis', formatter: p => `${p[0].name}<br>${fmt(p[0].value)} 人` },
+    grid: { left: 70, right: 30, top: 30, bottom: 40 },
+    xAxis: { type: 'category', data: cps.map(c => c.cluster_name), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle },
+    series: [{ type: 'bar', data: cps.map(c => c.users), itemStyle: { color: C.brand },
+      label: { show: true, position: 'top', color: C.axis, formatter: p => fmt(p.value) } }]
+  });
+
+  const maxV = Math.max(...cps.map(c => c.views_mean));
+  mkChart('cClusterRadar').setOption({
+    tooltip: {},
+    legend: { textStyle: { color: C.axis }, bottom: 0 },
+    radar: {
+      indicator: [
+        { name: '日均观看', max: 1 }, { name: '活跃天数', max: 1 }, { name: '夜间占比', max: 1 },
+        { name: '完播率', max: 1 }, { name: '点赞率', max: 1 }
+      ],
+      axisName: { color: C.axis }, splitLine: { lineStyle: { color: C.split } },
+      splitArea: { show: false }, axisLine: { lineStyle: { color: C.split } }
+    },
+    series: [{
+      type: 'radar',
+      data: cps.map((c, i) => ({
+        name: c.cluster_name,
+        value: [
+          Math.min(1, c.views_mean / maxV * 3), Math.min(1, c.days_median / 39),
+          c.night_ratio, c.finish_rate, Math.min(1, c.like_rate * 20)
+        ],
+        lineStyle: { color: [C.brand, C.blue, C.warn, C.danger][i % 4] },
+        itemStyle: { color: [C.brand, C.blue, C.warn, C.danger][i % 4] }
+      }))
+    }]
+  });
+
+  document.getElementById('tCluster').innerHTML =
+    `<tr><th>人群</th><th>人数</th><th>占比</th><th>观看中位数</th><th>活跃天数</th><th>夜间占比</th><th>完播率</th><th>点赞率</th></tr>` +
+    cps.map(c => `<tr><td>${c.cluster_name}</td><td class="num">${fmt(c.users)}</td><td class="num">${pct(c.share)}</td>
+      <td class="num">${c.views_median}</td><td class="num">${c.days_median}</td><td class="num">${pct(c.night_ratio)}</td>
+      <td class="num">${pct(c.finish_rate)}</td><td class="num">${pct(c.like_rate)}</td></tr>`).join('');
+}
+
+async function lookupUser(outId) {
+  const uid = document.getElementById(outId === 'uidResult2' ? 'uidInput2' : 'uidInput').value.trim();
+  const el = document.getElementById(outId);
+  if (!uid) { el.textContent = '请输入 uid'; return; }
+  try {
+    const u = await api('/api/users/' + uid);
+    el.innerHTML = `uid ${uid} → <span class="badge info">${u.cluster.cluster_name}</span>` +
+      `（观看 ${u.views} 次 / 活跃 ${u.days} 天 / 夜间占比 ${pct(u.night_ratio)}）`;
+  } catch (e) { el.textContent = '该 uid 不在数据集中'; }
+}
+
+// ---------- 页 3 个性化推荐 ----------
+async function getRecommend() {
+  const uid = document.getElementById('uidInput').value.trim();
+  const el = document.getElementById('recList');
+  if (!uid) { el.innerHTML = '<div class="hint">请输入 uid</div>'; return; }
+  let data;
+  try { data = await api('/api/recommend?uid=' + uid); }
+  catch (e) { el.innerHTML = '<div class="hint">查询失败</div>'; return; }
+  const badge = data.source.includes('兜底')
+    ? '<span class="badge warn">冷启动 · 热门兜底</span>'
+    : '<span class="badge ok">ALS 协同过滤</span>';
+  document.getElementById('recSource').innerHTML = badge;
+  el.innerHTML = data.recommendations.map(r => `
+    <div class="rec-item">
+      <span><span class="rk">#${r.rk || '-'}</span> 视频ID <span class="num">${r.item_id}</span></span>
+      <span class="num">${r.score}</span>
+      <span class="badge info">${r.reason}</span>
+    </div>`).join('');
+}
+
+async function loadRecommendExtra() {
+  const [metrics, popular] = await Promise.all([api('/api/models/metrics'), api('/api/overview/longtail')]);
+  const als = metrics['als_metrics.json'];
+  if (als) {
+    const m = als.metrics;
+    mkChart('cRecall').setOption({
+      tooltip: { trigger: 'axis', valueFormatter: v => v + '%' },
+      grid: { left: 70, right: 30, top: 40, bottom: 30 },
+      xAxis: { type: 'category', data: ['纯热门', '纯 ALS', '融合推荐'], ...axisStyle },
+      yAxis: { type: 'value', ...axisStyle, axisLabel: { formatter: '{value}%' } },
+      series: [{ type: 'bar', data: [
+        { value: (m.popular_recall_at_10*100).toFixed(2), itemStyle: { color: C.blue } },
+        { value: (m.als_recall_at_10*100).toFixed(2), itemStyle: { color: C.warn } },
+        { value: (m.fused_recall_at_10*100).toFixed(2), itemStyle: { color: C.brand } }
+      ], label: { show: true, position: 'top', color: C.axis, formatter: '{c}%' } }]
+    });
+  }
+  mkChart('cPopular').setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 70, right: 30, top: 30, bottom: 46 },
+    xAxis: { type: 'category', name: '视频ID（按交互量降序）', nameLocation: 'middle', nameGap: 28, data: popular.slice(0, 20).map((_, i) => i + 1), ...axisStyle },
+    yAxis: { type: 'value', ...axisStyle },
+    series: [{ type: 'bar', data: popular.slice(0, 20).map(d => d.cum_share), itemStyle: { color: C.blue } }]
+  });
+}
+
+// ---------- 页 4 行为预测 ----------
+const PRED_FIELDS = [
+  ['duration_time', '视频时长(秒)', 10],
+  ['hour', '时段(0-23)', 20],
+  ['channel', '渠道', 0],
+  ['user_views', '用户观看数', 12],
+  ['item_views', '视频曝光数', 1],
+  ['author_views', '作者曝光数', 1],
+  ['user_days', '用户活跃天数', 9],
+  ['user_finish_rate', '用户完播率', 0.48],
+  ['user_like_rate', '用户点赞率', 0.01],
+  ['city_match', '是否同城(0/1)', 0],
+];
+
+function renderPredictForm() {
+  const form = document.getElementById('pform');
+  if (form.dataset.ready) return;
+  form.innerHTML = `
+    <label>预测任务
+      <select id="pTask">
+        <option value="like">点赞预测</option>
+        <option value="finish">完播预测</option>
+      </select>
+    </label>` +
+    PRED_FIELDS.map(([k, label, def]) =>
+      `<label>${label}<input id="pf_${k}" type="number" step="any" value="${def}"></label>`
+    ).join('');
+  form.dataset.ready = '1';
+}
+
+async function runPredict() {
+  const hint = document.getElementById('predictHint');
+  const out = document.getElementById('predictResult');
+  const payload = { task: document.getElementById('pTask').value };
+  for (const [k] of PRED_FIELDS) {
+    const v = parseFloat(document.getElementById('pf_' + k).value);
+    if (Number.isNaN(v)) { hint.textContent = '请填写完整数值'; return; }
+    payload[k] = v;
+  }
+  hint.textContent = '计算中…';
+  try {
+    const r = await fetch('/api/predict', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || '预测失败');
+    const d = await r.json();
+    const p = d.probability;
+    const color = p >= 0.5 ? 'var(--brand)' : 'var(--warn)';
+    out.innerHTML = `
+      <span class="pnum" style="color:${color}">${(p * 100).toFixed(2)}%</span>
+      <div class="pbar"><div class="pfill" style="width:${(p * 100).toFixed(1)}%;background:${color}"></div></div>
+      <span class="badge ${p >= 0.5 ? 'ok' : 'warn'}">${d.task_name}：${p >= 0.5 ? '会' + (d.task === 'like' ? '点赞' : '完播') : '不会' + (d.task === 'like' ? '点赞' : '完播')}</span>
+      <span class="hint">模型 AUC ${d.model_auc} ｜ ${d.trees} 棵决策树 ｜ 耗时 ${d.latency_ms} ms</span>`;
+    hint.textContent = '';
+  } catch (e) {
+    hint.textContent = '预测不可用：' + e.message;
+  }
+}
+
+async function loadPredict() {
+  renderPredictForm();
+  const all = await api('/api/models/metrics');
+  const p = all['predict_metrics.json'];
+  if (!p) return;
+  const t = p.tasks;
+  mkChart('cAuc').setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { textStyle: { color: C.axis } },
+    grid: { left: 60, right: 30, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: ['点赞预测', '完播预测'], ...axisStyle },
+    yAxis: { type: 'value', min: 0.5, max: 1, ...axisStyle },
+    series: [
+      { name: '线性SVM（基线）', type: 'bar', data: [t.like.svm_auc, t.finish.svm_auc], itemStyle: { color: C.blue }, label: { show: true, position: 'top', color: C.axis } },
+      { name: 'GBT（主模型）', type: 'bar', data: [t.like.gbt_auc, t.finish.gbt_auc], itemStyle: { color: C.brand }, label: { show: true, position: 'top', color: C.axis } }
+    ]
+  });
+
+  const imp = Object.entries(t.like.feature_importance);
+  mkChart('cImp').setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 110, right: 30, top: 10, bottom: 30 },
+    xAxis: { type: 'value', ...axisStyle },
+    yAxis: { type: 'category', data: imp.map(x => x[0]).reverse(), ...axisStyle },
+    series: [{ type: 'bar', data: imp.map(x => x[1]).reverse(), itemStyle: { color: C.brand } }]
+  });
+
+  document.getElementById('predDetail').innerHTML = `
+    <table>
+      <tr><th>任务</th><th>正类比例</th><th>SVM AUC</th><th>GBT AUC</th><th>GBT 训练量</th><th>切分方式</th></tr>
+      <tr><td>点赞预测</td><td class="num">${pct(t.like.positive_rate)}</td>
+        <td class="num">${t.like.svm_auc}</td><td class="num"><b style="color:${C.brand}">${t.like.gbt_auc}</b></td>
+        <td class="num">${fmt(t.like.gbt_train_rows)}（抽样 ${(t.like.gbt_train_rows/p.train_rows*100).toFixed(0)}%）</td>
+        <td class="num">时间切分 ≤ ${p.split_date}</td></tr>
+      <tr><td>完播预测</td><td class="num">${pct(t.finish.positive_rate)}</td>
+        <td class="num">${t.finish.svm_auc}</td><td class="num"><b style="color:${C.brand}">${t.finish.gbt_auc}</b></td>
+        <td class="num">${fmt(t.finish.gbt_train_rows)}（抽样 ${(t.finish.gbt_train_rows/p.train_rows*100).toFixed(0)}%）</td>
+        <td class="num">时间切分 ≤ ${p.split_date}</td></tr>
+    </table>
+    <div class="hint">防泄漏约定：预测点赞不用当前记录的 finish，预测完播不用 like；用户/视频/作者历史统计只取自训练窗口。</div>`;
+}
+
+// ---------- 页 5 模型监控 ----------
+async function loadMonitor() {
+  const [metrics, jobs] = await Promise.all([api('/api/models/metrics'), api('/api/jobs')]);
+  const als = metrics['als_metrics.json'];
+  const km = metrics['kmeans_metrics.json'];
+  if (als) {
+    document.getElementById('mFused').textContent = pct(als.metrics.fused_recall_at_10);
+    document.getElementById('mBase').textContent = pct(als.metrics.popular_recall_at_10);
+    document.getElementById('mDensity').textContent = (als.matrix.density * 100).toFixed(4) + '%';
+  }
+  if (km) document.getElementById('mSil').textContent = km.silhouette.toFixed(4);
+
+  document.getElementById('tJobs').innerHTML =
+    `<tr><th>作业</th><th>开始时间</th><th>耗时(秒)</th><th>状态</th></tr>` +
+    jobs.map(j => `<tr><td>${j.job_name}</td><td class="num">${j.start_time}</td>
+      <td class="num">${j.duration_sec}</td>
+      <td><span class="badge ${j.status === 'SUCCESS' ? 'ok' : 'bad'}">${j.status}</span></td></tr>`).join('');
+
+  document.getElementById('envInfo').innerHTML = `
+    <table>
+      <tr><th>项目</th><th>配置</th></tr>
+      <tr><td>HDFS</td><td class="num">hdfs://hadoopserver01:8020（3 节点，副本数 3）</td></tr>
+      <tr><td>计算引擎</td><td class="num">Spark 3.5.0（local[1] · driver 1200m）</td></tr>
+      <tr><td>推荐参数</td><td class="num">rank=16 · reg=0.1 · alpha=20 · 融合权重 0.4</td></tr>
+      <tr><td>评估用户/候选视频</td><td class="num">${als ? fmt(als.matrix.eval_users) + ' / ' + fmt(als.matrix.warm_items) : '-'}</td></tr>
+      <tr><td>结果库</td><td class="num">SQLite results.db（离线预计算，接口零 Spark 依赖）</td></tr>
+    </table>`;
+}
+
+// ---------- 标签切换 ----------
+const loaders = { p1: loadOverview, p2: loadClusters, p3: () => { loadRecommendExtra(); }, p4: loadPredict, p5: loadMonitor };
+const loaded = {};
+document.getElementById('tabs').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const page = e.target.dataset.page;
+  document.getElementById(page).classList.add('active');
+  if (!loaded[page]) { loaders[page](); loaded[page] = true; }
+  Object.values(charts).forEach(c => c.resize());
+});
+window.addEventListener('resize', () => Object.values(charts).forEach(c => c.resize()));
+
+loadOverview();
+loaded['p1'] = true;
+</script>
+</body>
+</html>
